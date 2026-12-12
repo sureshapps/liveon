@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>LiveOn · Daily activity</title>
+<style>
+body{background:#eff5f3;color:#113f3b;font:17px/1.5 'Segoe UI',sans-serif;margin:8vh auto;padding:0 5%;max-width:850px}
+header{font-weight:700;letter-spacing:2px;color:#067761}
+h1{font-size:clamp(32px,5vw,54px);letter-spacing:-2px;margin:16px 0}
+form,article{background:white;border-radius:20px;padding:24px;margin:18px 0}
+input,button{font:inherit;border:1px solid #bdd1cd;border-radius:10px;padding:12px;max-width:100%;box-sizing:border-box;margin:6px 0}
+input[type=file]{display:block;width:100%}
+button{background:#076556;color:white;cursor:pointer}
+button:last-child{background:white;color:#076556}
+section{display:flex;flex-wrap:wrap;gap:24px}
+strong{display:block;font-size:30px}
+meter{width:100%;height:16px;accent-color:#047862}
+</style>
+<header>● LIVEON</header>
+<h1>Daily activity</h1>
+Open one or more encrypted reports with the same passphrase. Everything stays in this browser tab.
+<form>
+<input type=file multiple required aria-label="Reports">
+<input type=password required autocomplete=off placeholder="Report passphrase" aria-label="Passphrase">
+<button>Open reports</button>
+<button type=reset>Clear</button>
+</form>
+<div role=status></div>
+<main></main>
+<script>
+const form=document.querySelector('form'), [files,pass,openButton]=form.elements;
+const main=document.querySelector('main'), note=document.querySelector('[role=status]');
+let epoch=0;
+form.onreset=()=>{epoch++;main.replaceChildren();note.textContent='';openButton.disabled=false};
+async function decode(bytes,secret){
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes.slice(0,16),iterations:600000,hash:'SHA-256'},secret,{name:'AES-GCM',length:256},false,['decrypt']);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.slice(28));
+ const row=new TextDecoder().decode(plain);
+ if(row==="SYNC-CHECK")return [row];
+ if(!/^\d{4}-\d\d-\d\d,\d+,\d+,-?\d+$/.test(row))throw Error();
+ return row.split(',');
+}
+function render([date,m,n,b]){
+ const card=document.createElement('article');
+ if(date==="SYNC-CHECK"){
+ card.textContent="Connection test passed · This browser decrypted the LiveOn test file.";
+ main.append(card);return;
+ }
+ card.innerHTML='<b>'+date+'</b><section><div><strong>'+Math.floor(m/60)+'h '+m%60+'m</strong>Estimated screen on</div><div><strong>'+n+'</strong>Screen activations</div><div><strong>'+(b>=0&&b<=100?b+'%':'—')+'</strong>Battery at review</div></section><meter max="1440" value="'+m+'"></meter>';
+ main.append(card);
+}
+form.onsubmit=async e=>{
+ e.preventDefault();
+ const id=++epoch, list=Array.from(files.files);
+ main.replaceChildren(); note.textContent='Opening…';openButton.disabled=true;
+ try{
+ const secret=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass.value),'PBKDF2',false,['deriveKey']);
+ pass.value='';
+ const rows=[];
+ for(const f of list){
+ if(id!==epoch)return;
+ try{if(f.size<=1024)rows.push(await decode(new Uint8Array(await f.arrayBuffer()),secret))}catch{}
+ }
+ if(id!==epoch)return;
+ rows.sort((a,b)=>b[0].localeCompare(a[0])).forEach(render);
+ note.textContent=rows.length+' of '+list.length+' opened.'+(rows.length<list.length?' Check the passphrase and report files.':'');
+ }catch{note.textContent='Open this file in current Microsoft Edge or Chrome.'}
+ finally{if(id===epoch)openButton.disabled=false}
+};
+</script>
