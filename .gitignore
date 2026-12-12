@@ -1,0 +1,4 @@
+dist/
+*.liveon
+*.p12
+*.jks

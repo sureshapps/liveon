@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.liveon.daily" android:versionCode="1" android:versionName="1.0">
+ <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
+ <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+ <application android:allowBackup="false" android:label="LiveOn" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name=".Daily" android:exported="true">
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/>
+    <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+  </activity>
+ </application>
+</manifest>
